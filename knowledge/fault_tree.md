@@ -24,9 +24,9 @@ Playbook: `playbooks/derating.md`
 
 | Candidate | Class | Supporting evidence | Against |
 |---|---|---|---|
-| `T_derate_start_degC` too low | CAL | Derate starts at a `MotorTemp_degC` well below the nominal 140 °C; the `TorqueLimit` slope matches the linear law with a lower start; temperature trend is physically consistent | Derate onset ≈ 140 °C |
+| `T_derate_start_degC` too low | CAL | Derate starts at a `MotorTemp_degC` well below the nominal 130 °C; the `TorqueLimit` slope matches the linear law with a lower start; temperature trend is physically consistent | Derate onset ≈ 130 °C |
 | Sustained overload | APP | High `TorqueReq`/`PhaseCurrent` for minutes; the temperature rise matches I² losses; simulation with nominal parameters **reproduces** the temperature and derate onset | Temperature rises without load |
-| Temperature sensor drift / offset | HW | `MotorTemp_degC` rises with low current (thermal causality broken); the residual against nominal simulation grows over time; `InverterTemp` and `CoolantTemp` stay normal; often with DTC 0x1A10 | Simulation tracks the measured temperature |
+| Temperature sensor drift / offset | HW | `MotorTemp_degC` rises with low current (thermal causality broken); the residual against nominal simulation grows over time; `InverterTemp` and `CoolantTemp` stay normal; may end in DTC 0x1001 at a current that cannot explain it | Simulation tracks the measured temperature |
 | Cooling degradation | HW | `CoolantTemp_degC` elevated or rising; motor and inverter temperatures both higher than simulated with the measured coolant | Coolant normal |
 | Derate logic bug | SW | `DerateActive` / `TorqueLimit` do not follow the documented law (§3 of the manual) for the *measured* temperature *and* the actual parameter values | Limit follows the law exactly |
 
@@ -37,7 +37,7 @@ Playbook: `playbooks/implausible_value.md`
 
 | Candidate | Class | Supporting evidence | Against |
 |---|---|---|---|
-| Wrong scaling factor in software or DBC | SW | Constant ratio (for example ×2, ×0.5, ×10) between the signal and its physically expected value over the whole log; appears from t = 0; other relations hold; DTC 0x2B02 | Ratio drifts over time |
+| Wrong scaling factor in software or DBC | SW | Constant ratio (for example ×2, ×0.5, ×10) between the signal and its physically expected value over the whole log; appears from t = 0; other relations hold (no on-board DTC exists for this) | Ratio drifts over time |
 | `SpeedSensorScale` mis-calibrated | CAL | Speed ratio constant and small (0.9–1.1); `lookup_parameter` ≠ 1.0 | Ratio far outside 0.95–1.05 (outside the calibratable range → SW) |
 | Sensor gain or offset error | HW | Offset (additive) rather than factor; or drifting with temperature/time | Exact rational factor |
 | Wrong DBC used for decoding | SW (tooling) | Many signals implausible at once; values jump in steps of a byte boundary | Only one signal affected |
@@ -49,44 +49,29 @@ Playbook: `playbooks/stuck_signal.md`
 
 | Candidate | Class | Supporting evidence | Against |
 |---|---|---|---|
-| Stale buffer / task not updating | SW | Value bit-identical mid-range for > 500 ms while related signals move; often resumes later with a jump; DTC 0x4D01 | Value at a rail |
+| Stale buffer / task not updating | SW | Value bit-identical mid-range for > 1 s while related signals move; often resumes later with a jump (no on-board DTC exists for this) | Value at a rail |
 | Sensor saturated at a rail | HW | Frozen exactly at the DBC min/max or the physical limit | Mid-range frozen value |
-| Whole message frozen or missing | SW / bus | All signals of the same message frozen or timestamps missing (DTC 0x4D02) | Other signals in the message change |
+| Whole message frozen or missing | SW / bus | All signals of the same message frozen or timestamps missing | Other signals in the message change |
 | Genuine constant operation | — (no fault) | Demand constant, drive in Ready/Off, related signals also constant | Related signals change |
 
-## S5. Overtemperature (`MotorTemp_degC` high, DTC 0x1A01)
+## S5. Overtemperature (`MotorTemp_degC` / `InverterTemp_degC` high, DTC 0x1001 / 0x1002)
 Playbook: `playbooks/overtemp.md`
 
 | Candidate | Class | Supporting evidence | Against |
 |---|---|---|---|
 | Overload / duty cycle beyond design | APP | Long periods near `TorqueMax_Nm`; nominal simulation reproduces the temperature (small residual) | Simulation residual large |
-| Temperature sensor drift | HW | Temperature higher than nominal simulation by a growing offset; rise not explained by losses; DTC 0x1A10 | Residual stays small |
+| Temperature sensor drift | HW | Temperature higher than nominal simulation by a growing offset; rise not explained by losses; inverter stays cool | Residual stays small |
 | Cooling degradation | HW | High or rising `CoolantTemp`; inverter also hot | Coolant normal |
-| `OverTemp_DTC_degC` too low | CAL | DTC set at a temperature below nominal 165 °C | DTC at ≈ 165 °C |
+| `OverTemp_DTC_degC` too low | CAL | DTC set at a temperature below nominal 150 °C | DTC at ≈ 150 °C |
 
-## S6. Error state (`State = 4`, `ErrorCount` rising, DTC active)
+## S6. Error state (`State = 4` = any DTC active, `ErrorCount` rising)
 Playbook: `playbooks/error_state.md`
 
 The error state is a *consequence*, not a root cause. Find the **first** DTC (lowest timestamp where `DTC_Active` 0→1) and the signal behaviour in the 2–5 s before it, then branch to S1–S5 for that DTC:
 
 | First DTC | Branch to |
 |---|---|
-| 0x1A01, 0x1A02 | S5 Overtemperature |
-| 0x1A10 | S5 / S2 (sensor-drift branch) |
-| 0x2B01 | S1 Oscillation or S2 Derating (saturation) |
-| 0x2B02 | S3 Implausible value |
-| 0x3C01 | S1 (Kp-induced current spikes) |
-| 0x4D01, 0x4D02 | S4 Stuck signal |
+| 0x1001 MotorOverTemp | S5 Overtemperature (then S2 Derating) |
+| 0x1002 InverterOverTemp | S5 Overtemperature |
 
----
-
-## Mapping: injected faults ↔ expected diagnosis (benchmark ground truth)
-
-| Injected fault | Class | Primary symptom | Expected DTC(s) | Root cause the agent must name | Expected fix |
-|---|---|---|---|---|---|
-| `kp_too_high` | CAL | S1 Oscillation | possibly 0x2B01 | `Kp_speed` above nominal | Reduce `Kp_speed` to about nominal (0.05) and verify in simulation |
-| `derate_threshold_low` | CAL | S2 Derating | possibly 0x2B01 | `T_derate_start_degC` too low | Restore `T_derate_start_degC` to 140 °C |
-| `scaling_bug` | SW | S3 Implausible value | 0x2B02 | Wrong factor on the affected signal | Bug report: fix the signal scaling in software or DBC |
-| `frozen_signal` | SW | S4 Stuck signal | 0x4D01 | Stale update of the affected signal | Bug report: the sending task or buffer is not refreshing |
-| `temp_sensor_drift` | HW | S2 Derating / S5 Overtemp | 0x1A10, later 0x1A01 | Motor temperature sensor drift | Check or replace the sensor; review the plausibility monitor |
-| `overload` | APP | S5 Overtemp → S2 Derating | 0x1A01 | Sustained load beyond the thermal design | Inform the application: reduce the duty cycle, or re-dimension the motor or cooling |
+The ECU has no other monitors. Oscillation, implausible values and frozen signals never raise a DTC here: they are only visible through the detectors.

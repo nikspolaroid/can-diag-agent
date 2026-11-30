@@ -15,12 +15,12 @@
 
 | Block | Behaviour |
 |---|---|
-| Speed controller | PI on speed error `e = SpeedReq_rpm − Speed_rpm`; output = torque demand (Nm). Gains `Kp_speed`, `Ki_speed`. Anti-windup: integrator clamped when the output saturates at `TorqueLimit_Nm`. |
-| Torque limiter | `Torque_Nm = clamp(demand, −TorqueLimit_Nm, +TorqueLimit_Nm)`. In torque mode (`SpeedReq_rpm = 0`, `TorqueReq_Nm ≠ 0`) the demand is `TorqueReq_Nm` directly. |
+| Speed controller | Runs in the VCU every 10 ms with a one-cycle computation delay. PI on speed error `e = SpeedReq_rpm − Speed_rpm`; output = torque demand, sent as `TorqueReq_Nm`. Gains `Kp_speed`, `Ki_speed`. Output saturates at ±`TorqueMax_Nm`; anti-windup by conditional integration (integrator frozen while saturated). |
+| Torque limiter | Inverter applies `Torque_Nm = clamp(TorqueReq_Nm, −TorqueLimit_Nm, +TorqueLimit_Nm)` through a fast current loop (≈ 5 ms lag). There is no separate torque mode. When derating is active, `Torque_Nm` < `TorqueReq_Nm` is expected. |
 | Inverter + PMSM | Torque proportional to phase current (`I_ph ≈ Torque_Nm / k_t`). DC side: `P_dc = DcVoltage_V · DcCurrent_A ≈ P_mech / η`, η ≈ 0.90–0.95 in the normal operating range. |
-| Thermal model | First order: `C_th · dT_motor/dt = k_loss · I_ph² − (T_motor − T_coolant) / R_th`. Coolant is near-constant (slow drift only). The inverter temperature follows the same structure with its own (faster) time constant. |
+| Thermal model | First order: `C_th · dT_motor/dt = k_loss · I_ph² − (T_motor − T_coolant) / R_th`. Coolant is held at 65 °C (constant in this machine). The inverter temperature follows the same structure with its own (faster) time constant. |
 | Derating | Torque limit is reduced linearly with motor temperature (see §3). |
-| Diagnostics | Monitors set DTCs (see `dtc_catalogue.csv`), increment `ErrorCount`, and may force the Fault state. |
+| Diagnostics | Only two monitors exist: motor and inverter overtemperature (see `dtc_catalogue.csv`). An active DTC increments `ErrorCount` and sets `State = 4`, but does not cut torque. **There are no on-board plausibility monitors**: broken relations (§1 below) and frozen signals must be found by the offline detectors. |
 
 ### Physical plausibility relations (use these to cross-check signals)
 
@@ -28,30 +28,30 @@
 2. **Torque ↔ current:** `PhaseCurrent_A` scales with `|Torque_Nm|`. A mismatch points to a scaling or sensor problem on one of the two.
 3. **Thermal causality:** motor temperature may only rise when there are I² losses. A temperature rise with low current, or a jump faster than the thermal time constant allows, is physically implausible and points to the sensor or software.
 4. **Thermal ordering:** at steady state `MotorTemp_degC ≥ CoolantTemp_degC`. A motor temperature below coolant is implausible.
-5. **Liveness:** 10 ms signals of a running drive (`Speed_rpm`, `Torque_Nm`, `PhaseCurrent_A`) are never bit-identical for more than about 0.5 s while other dynamic signals change.
+5. **Liveness:** every measured signal carries sensor noise (including the 100 ms temperatures), so no measured signal of a running drive stays bit-identical for more than about 1 s while other dynamic signals change.
 
 ## 2. Operating states (`DriveStatus.State`)
 
 | Value | State | Entry condition | Behaviour |
 |---|---|---|---|
 | 0 | Off | `Enable = 0` | No torque, controller reset |
-| 1 | Ready | `Enable = 1`, no active fault, no demand | Torque 0, controller armed |
-| 2 | Run | `Enable = 1` and a speed or torque demand | Normal closed-loop operation, `TorqueLimit_Nm = TorqueMax_Nm` |
-| 3 | Derate | Run and `DerateActive = 1` | Torque limit reduced (§3) |
-| 4 | Fault | A DTC with reaction "shutdown" is active | Torque forced to 0; only leaves on `Enable` 0→1 once the fault has cleared |
+| 1 | Ready | (defined in the DBC, not used by this software) | — |
+| 2 | Run | `Enable = 1`, no derating, no active DTC | Normal closed-loop operation, `TorqueLimit_Nm = TorqueMax_Nm` |
+| 3 | Derate | `Enable = 1`, `DerateActive = 1`, no active DTC | Torque limit reduced (§3) |
+| 4 | Fault | `Enable = 1` and any DTC active (`DTC_Active = 1`) | Indication only: torque is still allowed, limited by derating. Returns to 3/2 automatically when the DTC heals |
 
-Transitions: `Off → Ready → Run ⇄ Derate`. Any state can go to `Fault`. Leaving `Fault` requires the fault to clear *and* a re-enable.
+Priority: `Off` (Enable = 0) > `Fault` > `Derate` > `Run`. The drive is enabled 1 s after the log starts.
 
 ## 3. Derating logic
 
 ```
 T = MotorTemp_degC
 if   T <= T_derate_start_degC:  TorqueLimit = TorqueMax_Nm
-elif T >= T_derate_full_degC:   TorqueLimit = 0
-else: TorqueLimit = TorqueMax_Nm · (T_derate_full_degC − T) / (T_derate_full_degC − T_derate_start_degC)
+elif T >= T_derate_full_degC:   TorqueLimit = 0.2 · TorqueMax_Nm      (floor, never 0)
+else: TorqueLimit = TorqueMax_Nm · max(0.2, (T_derate_full_degC − T) / (T_derate_full_degC − T_derate_start_degC))
 
-DerateActive = 1  when TorqueLimit < TorqueMax_Nm
-DerateActive = 0  when T < T_derate_start_degC − 5 K  (hysteresis)
+DerateActive = 1  when TorqueLimit < TorqueMax_Nm   (no hysteresis; evaluated every 10 ms
+                  on the measured motor temperature)
 ```
 
 Key points for diagnosis:
@@ -69,7 +69,7 @@ Key points for diagnosis:
 | Thermal | 0x300 | 100 ms | MotorTemp_degC, InverterTemp_degC, CoolantTemp_degC |
 | Diag | 0x400 | 100 ms | DTC_Code, DTC_Active, ErrorCount |
 
-Typical operating ranges: speed 0–8000 rpm, torque ±250 Nm, DC voltage 350–420 V, coolant 25–65 °C, motor temperature at normal steady state below 120 °C.
+Typical operating ranges in the reference duty cycle (repeating 0 → 1500 → 3000 → 2000 → 0 rpm, ramps of 1000 rpm/s): speed 0–3500 rpm, torque ±250 Nm, phase current up to about 180 A, DC voltage about 395–400 V, coolant 65 °C, motor temperature in healthy operation below about 95 °C, inverter below about 90 °C.
 
 ## 5. Root-cause classes used by the agent
 

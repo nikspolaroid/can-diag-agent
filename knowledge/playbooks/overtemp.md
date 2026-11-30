@@ -1,6 +1,6 @@
 # Playbook: Overtemperature
 
-**Trigger:** `limit_violation` on `MotorTemp_degC` / `InverterTemp_degC`, DTC 0x1A01 / 0x1A02 / 0x1A10.
+**Trigger:** `limit_violation` on `MotorTemp_degC` / `InverterTemp_degC`, DTC 0x1001 / 0x1002.
 **Candidates:** fault tree S5 (overload [APP], temperature sensor drift [HW], cooling degradation [HW], OverTemp_DTC_degC too low [CAL]).
 
 ## Steps
@@ -20,9 +20,9 @@
    - Stays within about ±5 K → the measured temperature is physically consistent → **APP overload** (or **HW cooling** if `CoolantTemp_degC` is elevated).
    - Grows over time (ramp) regardless of load → **HW sensor drift**.
 
-5. **Check the DTC threshold.** `lookup_parameter(OverTemp_DTC_degC)`. If DTC 0x1A01 was set at a temperature well below nominal 165 °C, add a **CAL** finding (it can co-exist with the root cause).
+5. **Check the DTC threshold.** `lookup_parameter(OverTemp_DTC_degC)`. If DTC 0x1001 was set at a temperature well below nominal 150 °C, add a **CAL** finding (it can co-exist with the root cause).
 
-6. **Follow the chain.** Overtemp → derating (S2) → possible speed deviation (0x2B01) → Fault (State 4). Report the chain; the root cause is at its start.
+6. **Follow the chain.** Overtemp → derating (S2) → speed deviation (torque-limited, no DTC) → DTC 0x1001 / State 4 if the temperature still passes the threshold. Report the chain; the root cause is at its start.
 
 ## Decide
 
@@ -34,4 +34,4 @@
 | — | — | — | plus **CAL** if the DTC was set below nominal |
 
 ## Pitfall
-Overload and sensor drift both end in "hot motor + derating + DTC". Only the **residual against a nominal simulation** (and thermal causality) separates them. Do not decide from the DTC alone.
+Overload and sensor drift both end in "hot motor + derating" (and sometimes a DTC). Only the **residual against a nominal simulation** (and thermal causality) separates them. Do not decide from the DTC alone.

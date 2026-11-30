@@ -18,13 +18,13 @@
    - If the condition was *not* met in the measured signals → **SW**: diagnostic monitor bug (or the monitor sees a different, internal value).
 
 4. **Branch to the symptom playbook** (fault tree S6 table):
-   0x1A01/0x1A02 → `overtemp.md` · 0x1A10 → `overtemp.md` / `derating.md` · 0x2B01 → `oscillation.md` or `derating.md` · 0x2B02 → `implausible_value.md` · 0x3C01 → `oscillation.md` · 0x4D01/0x4D02 → `stuck_signal.md`
+   0x1001 / 0x1002 → `overtemp.md`, then `derating.md`. These are the only DTCs this ECU can set; other symptoms come from the detectors, not from `Diag`.
 
-5. **Check the fault reaction.** Did `State` go to 4 only for DTCs whose reaction is "shutdown"? A shutdown for a "warning only" DTC → **SW**: wrong fault reaction.
+5. **Check the fault reaction.** `State` must be 4 exactly while `DTC_Active = 1` (and `Enable = 1`), and torque must still follow `TorqueLimit_Nm`. State 4 without an active DTC, torque cut to 0, or a DTC that never heals although the heal condition is met → **SW**: wrong fault reaction.
 
 6. **Report the full chain.** Example:
-   `t=210 s 0x1A10 MotorTempPlausibility → t=260 s derating → t=300 s 0x1A01 MotorOverTemp → t=318 s State=4`.
-   Root cause = the cause of the first link (here: temperature sensor drift, HW).
+   `t=150 s MotorTemp starts rising at low current (detector) → t=260 s derating → t=330 s 0x1001 MotorOverTemp, State=4`.
+   Root cause = the cause of the first link (here: temperature sensor drift, HW), not the DTC.
 
 ## Pitfall
 Do not report the *last* or the most severe DTC as the root cause. Later DTCs are usually consequences.

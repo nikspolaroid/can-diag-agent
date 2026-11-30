@@ -1,6 +1,6 @@
 # Playbook: Implausible value
 
-**Trigger:** `limit_violation` outside the physical range, `plausibility` event (power balance, torque↔current), or DTC 0x2B02.
+**Trigger:** `limit_violation` outside the physical range, or a `plausibility` event (power balance, torque↔current, speed vs. request). The ECU has no DTC for this.
 **Candidates:** fault tree S3 (scaling bug [SW], SpeedSensorScale [CAL], sensor gain/offset [HW], wrong DBC [SW-tooling]).
 
 ## Steps

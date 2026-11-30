@@ -14,12 +14,12 @@
 2. **Exclude the input.** Does `SpeedReq_rpm` or `TorqueReq_Nm` oscillate at the same frequency? If yes, the drive is following its demand: class **APP**, stop here and report it.
 
 3. **Locate the frequency band.**
-   - 2–20 Hz → proportional gain is the main suspect.
+   - 2–20 Hz (the 100 Hz controller with one-cycle delay limit-cycles around 10–20 Hz) → proportional gain is the main suspect.
    - < 2 Hz with overshoot → integral gain is the main suspect.
    - Broadband / no clear peak on speed only → sensor noise (HW).
 
 4. **Check the calibration.**
-   `lookup_parameter(Kp_speed)`, `lookup_parameter(Ki_speed)`. Compare with nominal (0.05 / 0.5) and the range. A value above nominal is suspicious, not yet proof.
+   `lookup_parameter(Kp_speed)`, `lookup_parameter(Ki_speed)`. Compare with nominal (0.30 / 0.60) and the range in `parameters.csv`. A value above nominal is suspicious, not yet proof.
 
 5. **Confirm with simulation (mandatory for a CAL conclusion).**
    - `simulate_with_params(m, {})` with the nominal dataset: is the oscillation present in the simulation?
@@ -34,7 +34,7 @@
 | stable | stable | not Kp: check Ki (repeat step 5 with Ki), then HW sensor/resonance |
 | oscillates | oscillates | inputs or plant explain it: APP (demand/resonance) |
 
-7. **Look for follow-on effects.** Current peaks (DTC 0x3C01) or a speed deviation (0x2B01) during the oscillation are consequences, not separate root causes.
+7. **Look for follow-on effects.** Current peaks, extra motor heating (I² losses from the oscillating torque) or a speed deviation during the oscillation are consequences, not separate root causes. No DTC is set for oscillation.
 
 ## Typical good diagnosis
-> Coherent 6.5 Hz oscillation on Speed/Torque/PhaseCurrent from t = 12.3 s, sustained, demand constant. `Kp_speed` = 0.15 (3× nominal). Nominal simulation is stable; simulation with Kp = 0.15 reproduces 6.4 Hz with a similar amplitude. **Calibration**: reduce `Kp_speed` to 0.05. Rejected: demand oscillation (SpeedReq constant), sensor noise (coherent across signals).
+> Coherent 12 Hz oscillation on Speed/Torque/PhaseCurrent from t = 3.1 s, sustained, demand smooth. `Kp_speed` = 0.90 (3× nominal). Nominal simulation is stable; simulation with Kp = 0.90 reproduces 12 Hz with a similar amplitude. **Calibration**: restore `Kp_speed` to 0.30. Rejected: demand oscillation (SpeedReq constant), sensor noise (coherent across signals).
