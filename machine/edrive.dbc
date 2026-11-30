@@ -1,0 +1,43 @@
+VERSION "1.0"
+
+NS_ :
+
+BS_:
+
+BU_: VCU INV
+
+BO_ 256 DriveCmd: 8 VCU
+ SG_ SpeedReq_rpm : 0|16@1- (1,0) [-10000|10000] "rpm" INV
+ SG_ TorqueReq_Nm : 16|16@1- (0.1,0) [-400|400] "Nm" INV
+ SG_ Enable : 32|1@1+ (1,0) [0|1] "" INV
+
+BO_ 512 DriveStatus: 8 INV
+ SG_ Speed_rpm : 0|16@1- (1,0) [-10000|10000] "rpm" VCU
+ SG_ Torque_Nm : 16|16@1- (0.1,0) [-400|400] "Nm" VCU
+ SG_ TorqueLimit_Nm : 32|16@1+ (0.1,0) [0|400] "Nm" VCU
+ SG_ DerateActive : 48|1@1+ (1,0) [0|1] "" VCU
+ SG_ State : 56|3@1+ (1,0) [0|4] "" VCU
+
+BO_ 528 Electrical: 8 INV
+ SG_ DcVoltage_V : 0|16@1+ (0.1,0) [0|1000] "V" VCU
+ SG_ DcCurrent_A : 16|16@1- (0.1,0) [-1000|1000] "A" VCU
+ SG_ PhaseCurrent_A : 32|16@1+ (0.1,0) [0|1000] "A" VCU
+
+BO_ 768 Thermal: 8 INV
+ SG_ MotorTemp_degC : 0|16@1+ (0.1,-40) [-40|250] "degC" VCU
+ SG_ InverterTemp_degC : 16|16@1+ (0.1,-40) [-40|250] "degC" VCU
+ SG_ CoolantTemp_degC : 32|16@1+ (0.1,-40) [-40|250] "degC" VCU
+
+BO_ 1024 Diag: 8 INV
+ SG_ DTC_Code : 0|16@1+ (1,0) [0|65535] "" VCU
+ SG_ DTC_Active : 16|1@1+ (1,0) [0|1] "" VCU
+ SG_ ErrorCount : 24|8@1+ (1,0) [0|255] "" VCU
+
+CM_ BO_ 256 "VCU speed controller output: speed request and PI torque request, 10 ms";
+CM_ BO_ 512 "Inverter status: measured speed, applied torque, derating limit, 10 ms";
+CM_ BO_ 528 "Inverter electrical quantities, 10 ms";
+CM_ BO_ 768 "Temperatures, 100 ms";
+CM_ BO_ 1024 "Active diagnostic trouble code, 100 ms. 0x1001 motor overtemp, 0x1002 inverter overtemp";
+CM_ SG_ 512 TorqueLimit_Nm "Temperature-based derating limit (TorqueMax at nominal temperature)";
+
+VAL_ 512 State 0 "Off" 1 "Ready" 2 "Run" 3 "Derate" 4 "Fault" ;

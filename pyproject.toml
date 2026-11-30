@@ -1,0 +1,13 @@
+[project]
+name = "can-diag-agent"
+version = "0.1.0"
+description = "LLM agent that diagnoses machine behaviour from CAN measurements (portfolio project)"
+requires-python = ">=3.11"
+dependencies = ["cantools>=40", "python-can>=4.4", "asammdf>=8", "numpy", "pandas", "scipy"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
