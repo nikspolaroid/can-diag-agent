@@ -1,6 +1,4 @@
 """Week 1: DBC, encode/decode round trip, logging, and that each fault leaves its signature."""
-import json
-
 import numpy as np
 import pytest
 
@@ -8,7 +6,7 @@ from machine.can_io import (decode_frames, encode_frames, load_dbc, read_log, re
                             write_blf, write_mf4)
 from machine.edrive import simulate
 from machine.faults import FAULTS
-from machine.generate import generate_case
+from machine.generate import generate_case, load_ground_truth
 
 
 @pytest.fixture(scope="module")
@@ -73,11 +71,22 @@ def test_derate_threshold_low_derates_without_overtemp(runs):
     assert s["DerateActive"].mean() > 0.2 and s["MotorTemp_degC"].max() < 100
 
 
+def _power_ratio(s):
+    """mechanical power from CAN speed and torque / DC power (about 0.97 when healthy)."""
+    p_mech = s["Torque_Nm"] * s["Speed_rpm"] * 2 * np.pi / 60
+    p_dc = s["DcVoltage_V"] * s["DcCurrent_A"]
+    m = p_dc > 5000
+    return np.median(p_mech[m] / p_dc[m])
+
+
 def test_scaling_bug_speed_implausible(runs):
-    s = runs["scaling_bug"]["signals"]
-    hi = s["SpeedReq_rpm"] > 2500
-    ratio = np.median(s["Speed_rpm"][hi] / s["SpeedReq_rpm"][hi])
-    assert ratio == pytest.approx(1.25, abs=0.03)
+    r = runs["scaling_bug"]
+    s, hi = r["signals"], r["signals"]["SpeedReq_rpm"] > 2500
+    # the VCU regulates the (wrong) CAN speed onto the request ...
+    assert np.median(s["Speed_rpm"][hi] / s["SpeedReq_rpm"][hi]) == pytest.approx(1.0, abs=0.02)
+    # ... so the real shaft only turns at 0.8x, which only the power balance reveals
+    assert np.median(r["truth"]["Speed_true_rpm"][hi] / s["SpeedReq_rpm"][hi]) == pytest.approx(0.8, abs=0.02)
+    assert _power_ratio(s) / _power_ratio(runs["nominal"]["signals"]) == pytest.approx(1.25, abs=0.04)
 
 
 def test_frozen_signal_is_constant_after_fault(runs):
@@ -101,7 +110,27 @@ def test_overload_real_overheat_and_derate(runs):
 
 
 def test_generate_case_writes_ground_truth(tmp_path):
-    case = generate_case("kp_too_high", seed=0, out_dir=tmp_path, duration=30)
-    gt = json.loads((case / "ground_truth.json").read_text())
+    case = generate_case("kp_too_high", seed=0, cases_dir=tmp_path / "cases", duration=30)
+    gt = load_ground_truth(case)
     assert gt["fault_class"] == "calibration" and gt["root_cause"] == "Kp_speed"
     assert (case / "raw.blf").exists() and (case / "signals.mf4").exists()
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_overload_ground_truth_has_margin_to_dtcs(seed):
+    """R8: overload must stay >= 10 K below both DTC thresholds for every seed,
+    otherwise a noise change silently adds a DTC that the ground truth doesn't list."""
+    from machine.params import INVERTER_OVERTEMP_DEGC, Calibration
+    s = simulate("overload", duration=600, seed=seed)["signals"]
+    assert s["MotorTemp_degC"].max() <= Calibration().OverTemp_DTC_degC - 10
+    assert s["InverterTemp_degC"].max() <= INVERTER_OVERTEMP_DEGC - 10
+    assert s["DTC_Code"].max() == 0
+
+
+def test_signatures_survive_the_mf4_file(tmp_path, db):
+    """Check the drift case on what the agent will actually read: the decoded MF4."""
+    case = generate_case("temp_sensor_drift", seed=0, cases_dir=tmp_path / "cases")
+    df = read_mf4(case / "signals.mf4")
+    assert set(np.unique(df["DTC_Code"])) == {0, 0x1001}
+    assert set(np.unique(df["State"])) <= {0, 2, 3, 4}
+    assert df["MotorTemp_degC"].max() > 180 and df["DerateActive"].max() == 1

@@ -15,7 +15,7 @@
 
 | Block | Behaviour |
 |---|---|
-| Speed controller | Runs in the VCU every 10 ms with a one-cycle computation delay. PI on speed error `e = SpeedReq_rpm − Speed_rpm`; output = torque demand, sent as `TorqueReq_Nm`. Gains `Kp_speed`, `Ki_speed`. Output saturates at ±`TorqueMax_Nm`; anti-windup by conditional integration (integrator frozen while saturated). |
+| Speed controller | Runs in the VCU every 10 ms. The VCU only knows the speed from CAN: PI on `e = SpeedReq_rpm − Speed_rpm` (the `DriveStatus` value); output = torque demand, sent as `TorqueReq_Nm` and applied one cycle later. Gains `Kp_speed`, `Ki_speed`. Output saturates at ±`TorqueLimit_Nm` as received over CAN (so derating is respected); anti-windup by conditional integration (integrator frozen and kept inside the limit while saturated). Consequence: if `Speed_rpm` is wrong on CAN, the VCU regulates the wrong speed and the real shaft speed differs from the request. |
 | Torque limiter | Inverter applies `Torque_Nm = clamp(TorqueReq_Nm, −TorqueLimit_Nm, +TorqueLimit_Nm)` through a fast current loop (≈ 5 ms lag). There is no separate torque mode. When derating is active, `Torque_Nm` < `TorqueReq_Nm` is expected. |
 | Inverter + PMSM | Torque proportional to phase current (`I_ph ≈ Torque_Nm / k_t`). DC side: `P_dc = DcVoltage_V · DcCurrent_A ≈ P_mech / η`, η ≈ 0.90–0.95 in the normal operating range. |
 | Thermal model | First order: `C_th · dT_motor/dt = k_loss · I_ph² − (T_motor − T_coolant) / R_th`. Coolant is held at 65 °C (constant in this machine). The inverter temperature follows the same structure with its own (faster) time constant. |
@@ -50,8 +50,9 @@ if   T <= T_derate_start_degC:  TorqueLimit = TorqueMax_Nm
 elif T >= T_derate_full_degC:   TorqueLimit = 0.2 · TorqueMax_Nm      (floor, never 0)
 else: TorqueLimit = TorqueMax_Nm · max(0.2, (T_derate_full_degC − T) / (T_derate_full_degC − T_derate_start_degC))
 
-DerateActive = 1  when TorqueLimit < TorqueMax_Nm   (no hysteresis; evaluated every 10 ms
-                  on the measured motor temperature)
+DerateActive = 1  when T > T_derate_start_degC
+DerateActive = 0  when T < T_derate_start_degC − 3 K   (hysteresis; evaluated every 10 ms
+                  on the measured motor temperature; the limit itself has no hysteresis)
 ```
 
 Key points for diagnosis:
@@ -69,7 +70,7 @@ Key points for diagnosis:
 | Thermal | 0x300 | 100 ms | MotorTemp_degC, InverterTemp_degC, CoolantTemp_degC |
 | Diag | 0x400 | 100 ms | DTC_Code, DTC_Active, ErrorCount |
 
-Typical operating ranges in the reference duty cycle (repeating 0 → 1500 → 3000 → 2000 → 0 rpm, ramps of 1000 rpm/s): speed 0–3500 rpm, torque ±250 Nm, phase current up to about 180 A, DC voltage about 395–400 V, coolant 65 °C, motor temperature in healthy operation below about 95 °C, inverter below about 90 °C.
+Typical operating ranges in the reference duty cycle (repeating 0 → 1500 → 3000 → 2000 → 0 rpm, ramps of 1000 rpm/s): speed 0–3500 rpm, torque ±250 Nm, phase current up to about 180 A, DC voltage about 395–400 V, coolant 65 °C, motor temperature in healthy operation below about 95 °C, inverter below about 90 °C. The motor thermal time constant is about 200 s and the inverter's about 65 s, deliberately short so that thermal effects show up within a 10-minute log.
 
 ## 5. Root-cause classes used by the agent
 

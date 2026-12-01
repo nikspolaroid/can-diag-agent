@@ -1,0 +1,8 @@
+case_id,fault,seed
+case_268b7a9b,nominal,0
+case_a60cf180,kp_too_high,0
+case_b93fafbc,derate_threshold_low,0
+case_99f51536,scaling_bug,0
+case_e1bac8cd,frozen_signal,0
+case_11f1272c,temp_sensor_drift,0
+case_51b467aa,overload,0

@@ -20,7 +20,7 @@
    - Stays within about ±5 K → the measured temperature is physically consistent → **APP overload** (or **HW cooling** if `CoolantTemp_degC` is elevated).
    - Grows over time (ramp) regardless of load → **HW sensor drift**.
 
-5. **Check the DTC threshold.** `lookup_parameter(OverTemp_DTC_degC)`. If DTC 0x1001 was set at a temperature well below nominal 150 °C, add a **CAL** finding (it can co-exist with the root cause).
+5. **Check the DTC threshold.** `lookup_parameter(OverTemp_DTC_degC)`. If DTC 0x1001 was set at a temperature well below nominal 155 °C, add a **CAL** finding (it can co-exist with the root cause).
 
 6. **Follow the chain.** Overtemp → derating (S2) → speed deviation (torque-limited, no DTC) → DTC 0x1001 / State 4 if the temperature still passes the threshold. Report the chain; the root cause is at its start.
 

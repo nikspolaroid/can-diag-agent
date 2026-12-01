@@ -62,7 +62,7 @@ Playbook: `playbooks/overtemp.md`
 | Overload / duty cycle beyond design | APP | Long periods near `TorqueMax_Nm`; nominal simulation reproduces the temperature (small residual) | Simulation residual large |
 | Temperature sensor drift | HW | Temperature higher than nominal simulation by a growing offset; rise not explained by losses; inverter stays cool | Residual stays small |
 | Cooling degradation | HW | High or rising `CoolantTemp`; inverter also hot | Coolant normal |
-| `OverTemp_DTC_degC` too low | CAL | DTC set at a temperature below nominal 150 °C | DTC at ≈ 150 °C |
+| `OverTemp_DTC_degC` too low | CAL | DTC set at a temperature below nominal 155 °C | DTC at ≈ 155 °C |
 
 ## S6. Error state (`State = 4` = any DTC active, `ErrorCount` rising)
 Playbook: `playbooks/error_state.md`

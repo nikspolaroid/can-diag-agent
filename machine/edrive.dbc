@@ -40,4 +40,13 @@ CM_ BO_ 768 "Temperatures, 100 ms";
 CM_ BO_ 1024 "Active diagnostic trouble code, 100 ms. 0x1001 motor overtemp, 0x1002 inverter overtemp";
 CM_ SG_ 512 TorqueLimit_Nm "Temperature-based derating limit (TorqueMax at nominal temperature)";
 
+BA_DEF_ BO_ "GenMsgCycleTime" INT 0 10000;
+BA_DEF_DEF_ "GenMsgCycleTime" 0;
+BA_ "GenMsgCycleTime" BO_ 256 10;
+BA_ "GenMsgCycleTime" BO_ 512 10;
+BA_ "GenMsgCycleTime" BO_ 528 10;
+BA_ "GenMsgCycleTime" BO_ 768 100;
+BA_ "GenMsgCycleTime" BO_ 1024 100;
+
 VAL_ 512 State 0 "Off" 1 "Ready" 2 "Run" 3 "Derate" 4 "Fault" ;
+VAL_ 1024 DTC_Code 0 "NoFault" 4097 "MotorOverTemp" 4098 "InverterOverTemp" ;

@@ -1,0 +1,23 @@
+{
+  "case_id": "case_e1bac8cd",
+  "fault": "frozen_signal",
+  "fault_class": "software",
+  "root_cause": "MotorTemp_degC transmission",
+  "description": "MotorTemp_degC stops updating on CAN (stale buffer) from t_fault.",
+  "t_fault_s": 200.0,
+  "expected_symptoms": [
+    "stuck:MotorTemp_degC"
+  ],
+  "secondary_symptoms": [],
+  "calibration_used": {
+    "Kp_speed": 0.3,
+    "Ki_speed": 0.6,
+    "T_derate_start_degC": 130.0,
+    "T_derate_full_degC": 165.0,
+    "TorqueMax_Nm": 250.0,
+    "SpeedSensorScale": 1.0,
+    "OverTemp_DTC_degC": 155.0
+  },
+  "seed": 0,
+  "duration_s": 600.0
+}

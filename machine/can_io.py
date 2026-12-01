@@ -1,6 +1,8 @@
 """CAN encode/decode and logging: physical signals <-> raw frames <-> BLF / MF4."""
 from __future__ import annotations
 
+import warnings
+from datetime import datetime, timezone
 from pathlib import Path
 
 import can
@@ -22,10 +24,23 @@ def load_dbc(path: Path = DBC_PATH) -> cantools.database.Database:
     return cantools.database.load_file(str(path))
 
 
-def _clip(sig: cantools.database.Signal, value: float) -> float:
+# fixed, fictitious measurement start (MF4 timestamps are relative to it)
+LOG_START = datetime(2026, 1, 15, 8, 0, 0, tzinfo=timezone.utc)
+
+
+def is_discrete(sig: cantools.database.Signal) -> bool:
+    """Flags, states, codes and counters: unit-less integers that must never be interpolated."""
+    return sig.scale == 1 and sig.offset == 0 and not sig.unit
+
+
+def _clip(sig: cantools.database.Signal, values: np.ndarray, msg_name: str) -> np.ndarray:
     lo = sig.minimum if sig.minimum is not None else -np.inf
     hi = sig.maximum if sig.maximum is not None else np.inf
-    return float(min(max(value, lo), hi))
+    n_out = int(np.sum((values < lo) | (values > hi)))
+    if n_out:
+        warnings.warn(f"{msg_name}.{sig.name}: {n_out} samples outside DBC range "
+                      f"[{lo}, {hi}] were clipped", RuntimeWarning, stacklevel=3)
+    return np.clip(values, lo, hi)
 
 
 def encode_frames(t: np.ndarray, signals: dict[str, np.ndarray], db=None) -> list[can.Message]:
@@ -34,8 +49,10 @@ def encode_frames(t: np.ndarray, signals: dict[str, np.ndarray], db=None) -> lis
     frames: list[can.Message] = []
     for name, period in PERIODS.items():
         msg = db.get_message_by_name(name)
-        for k in range(0, len(t), period):
-            values = {s.name: _clip(s, signals[s.name][k]) for s in msg.signals}
+        ks = range(0, len(t), period)
+        cols = {s.name: _clip(s, np.asarray(signals[s.name])[::period], name) for s in msg.signals}
+        for j, k in enumerate(ks):
+            values = {sn: float(col[j]) for sn, col in cols.items()}
             data = msg.encode(values, scaling=True, strict=False)
             frames.append(can.Message(timestamp=float(t[k]) + OFFSETS_S[name],
                                       arbitration_id=msg.frame_id, data=data,
@@ -70,12 +87,17 @@ def decode_frames(frames, db=None) -> dict[str, pd.DataFrame]:
 
 
 def write_mf4(decoded: dict[str, pd.DataFrame], path: Path, db=None) -> None:
-    """Store decoded physical signals in MF4 (one channel group per message)."""
+    """Store decoded physical signals in MF4 (one channel group per message).
+
+    Discrete signals (flags, State, DTC_Code, counters) are stored as integers, so asammdf
+    resamples them with sample-and-hold instead of inventing values between two codes.
+    """
     db = db or load_dbc()
     mdf = MDF(version="4.10")
+    mdf.header.start_time = LOG_START
     for name, df in decoded.items():
         msg = db.get_message_by_name(name)
-        sigs = [Signal(samples=df[s.name].to_numpy(dtype=float),
+        sigs = [Signal(samples=df[s.name].to_numpy(dtype=np.int64 if is_discrete(s) else float),
                        timestamps=df.index.to_numpy(dtype=float),
                        name=s.name, unit=s.unit or "", comment=s.comment or "")
                 for s in msg.signals]

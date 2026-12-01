@@ -10,7 +10,7 @@ class Calibration:
     T_derate_full_degC: float = 165.0
     TorqueMax_Nm: float = 250.0
     SpeedSensorScale: float = 1.0     # measured = true * scale
-    OverTemp_DTC_degC: float = 150.0
+    OverTemp_DTC_degC: float = 155.0
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -26,7 +26,7 @@ class Plant:
     R_phase: float = 0.012     # ohm
     R_inv: float = 0.004       # ohm, equivalent inverter loss resistance
     Rth_motor: float = 0.05    # K / W
-    Cth_motor: float = 4000.0  # J / K
+    Cth_motor: float = 4000.0  # J / K  (light for 250 Nm on purpose: tau = 200 s fits 600 s logs)
     Rth_inv: float = 0.08
     Cth_inv: float = 800.0
     V_bat: float = 400.0
@@ -38,4 +38,7 @@ class Plant:
 
 DTC_MOTOR_OVERTEMP = 0x1001
 DTC_INVERTER_OVERTEMP = 0x1002
-INVERTER_OVERTEMP_DEGC = 130.0
+INVERTER_OVERTEMP_DEGC = 140.0     # fixed limit, not calibratable
+DTC_DEBOUNCE_S = 1.0               # both DTCs: condition must hold continuously for 1 s
+DTC_HEAL_HYST_K = 10.0             # DTC_Active clears 10 K below the set thresholds
+DERATE_HYST_K = 3.0                # DerateActive clears 3 K below T_derate_start_degC

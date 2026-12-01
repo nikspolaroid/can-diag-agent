@@ -1,0 +1,25 @@
+{
+  "case_id": "case_51b467aa",
+  "fault": "overload",
+  "fault_class": "application",
+  "root_cause": "mechanical load",
+  "description": "Mechanical overload: extra 130 Nm load torque from t_fault (e.g. blocked pump).",
+  "t_fault_s": 120.0,
+  "expected_symptoms": [
+    "limit:PhaseCurrent_A",
+    "derating",
+    "deviation:SpeedReq_rpm-Speed_rpm"
+  ],
+  "secondary_symptoms": [],
+  "calibration_used": {
+    "Kp_speed": 0.3,
+    "Ki_speed": 0.6,
+    "T_derate_start_degC": 130.0,
+    "T_derate_full_degC": 165.0,
+    "TorqueMax_Nm": 250.0,
+    "SpeedSensorScale": 1.0,
+    "OverTemp_DTC_degC": 155.0
+  },
+  "seed": 0,
+  "duration_s": 600.0
+}

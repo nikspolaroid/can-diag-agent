@@ -16,11 +16,11 @@ An LLM agent that diagnoses machine behaviour from CAN measurements and classifi
 
 ## The machine
 A synthetic electric drive (pump/fan-type load) with:
-- a PI speed controller running in the VCU at 10 ms with one-sample delay,
+- a PI speed controller in the VCU at 10 ms, closed over CAN (`Speed_rpm`, `TorqueLimit_Nm`) with one-cycle delay,
 - torque actuator lag, quadratic load torque and inertia,
 - first-order motor and inverter thermal models,
-- linear temperature derating (`T_derate_start_degC` → `T_derate_full_degC`),
-- overtemp DTCs `0x1001` (motor) and `0x1002` (inverter).
+- linear temperature derating (`T_derate_start_degC` → `T_derate_full_degC`, floor 20 %, 3 K flag hysteresis),
+- overtemp DTCs `0x1001` (motor, 155 °C) and `0x1002` (inverter, 140 °C), 1 s debounce, 10 K heal hysteresis.
 
 CAN layout is in [`machine/edrive.dbc`](machine/edrive.dbc): `DriveCmd` 0x100, `DriveStatus` 0x200,
 `Electrical` 0x210 (10 ms), and `Thermal` 0x300, `Diag` 0x400 (100 ms).
@@ -30,7 +30,7 @@ CAN layout is in [`machine/edrive.dbc`](machine/edrive.dbc): `DriveCmd` 0x100, `
 |---|---|---|---|
 | `kp_too_high` | calibration | `Kp_speed` 0.30 → 1.05 | speed/torque limit-cycle oscillation |
 | `derate_threshold_low` | calibration | `T_derate_start_degC` 130 → 75 | derating at normal temperatures |
-| `scaling_bug` | software | `Speed_rpm` sent ×1.25 | speed implausible vs. request and power |
+| `scaling_bug` | software | `Speed_rpm` sent ×1.25 | VCU regulates the wrong speed; only the power balance is off (×1.25) |
 | `frozen_signal` | software | `MotorTemp_degC` stale from t=200 s | flat line while power varies |
 | `temp_sensor_drift` | hardware | motor temp sensor | temp ramps without current; derate + DTC 0x1001 |
 | `overload` | application | +130 Nm load | high current, real overheating, derate, speed deviation |
@@ -38,11 +38,12 @@ CAN layout is in [`machine/edrive.dbc`](machine/edrive.dbc): `DriveCmd` 0x100, `
 ## Quick start
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
-.venv/bin/python -m machine.generate --out data/cases --variants 1   # ~3 s per case
+.venv/bin/python -m machine.generate --out data --variants 1   # ~3 s per case
 .venv/bin/pytest -q
 ```
-Each case folder has `raw.blf` (raw frames), `signals.mf4` (decoded physical signals) and
-`ground_truth.json`. The ground truth is for benchmarking only and is never shown to the agent.
+Cases land in `data/cases/<case_id>/` (`raw.blf` raw frames, `signals.mf4` decoded signals) under an
+opaque id. Ground truth is kept apart in `data/ground_truth/<case_id>.json` (+ `index.csv`): the agent
+only ever gets access to `data/cases/`. Human-readable answers: [`benchmark/answer_key.md`](benchmark/answer_key.md).
 
 ## Layout
 ```
