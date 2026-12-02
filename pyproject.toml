@@ -3,6 +3,7 @@ name = "can-diag-agent"
 version = "0.2.0"
 description = "Beginner-friendly CAN fault diagnosis: pandas features -> vector store -> RAG with a local LLM (LangChain)"
 requires-python = ">=3.11"
+license = "MIT"
 dependencies = [
     "cantools>=40", "python-can>=4.4", "asammdf>=8", "numpy", "pandas", "scipy",
     "langchain-core>=0.3", "langchain-ollama>=0.2", "fastembed>=0.4", "httpx",

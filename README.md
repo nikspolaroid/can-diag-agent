@@ -154,3 +154,7 @@ tests/        pytest suite for the simulator, the knowledge base and the pipelin
 - The LLM output is not yet scored automatically against the answer key.
 - Possible extensions: a persistent vector store such as Chroma or FAISS, more fault types, and
   automated scoring of the generated reports.
+
+## License
+
+Released under the [MIT License](LICENSE).
