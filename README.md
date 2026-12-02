@@ -31,11 +31,11 @@ flowchart LR
 ## Getting started
 
 Requirements: Python 3.11 or newer. [Ollama](https://ollama.com) is optional and only needed for
-the written LLM diagnosis.
+the written LLM diagnosis. Tested on an Apple M2 with 8 GB RAM.
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -e ".[dev]"
+.venv/bin/pip install -e ".[dev,notebook]"
 ```
 
 Generate the measurements, build the vector stores and run the evaluation:
@@ -52,15 +52,29 @@ Diagnose a single measurement:
 .venv/bin/python -m diag diagnose data/cases/case_104fa1e3
 ```
 
-To enable the LLM step, start Ollama and pull a model. A different model can be selected with the
-`CAN_DIAG_MODEL` environment variable (default `llama3.2:3b`).
+### LLM setup (Ollama)
+
+Install Ollama, start it as a background service and pull the default model (about 2 GB). On
+macOS with Homebrew:
 
 ```bash
+brew install ollama
+brew services start ollama
 ollama pull llama3.2:3b
 ```
 
-Without a running Ollama server, `diagnose` prints the evidence, the similarity vote and the
-complete prompt instead of the LLM answer.
+On Linux or Windows, use the installer from [ollama.com](https://ollama.com). A different model can
+be selected with the `CAN_DIAG_MODEL` environment variable, for example `qwen2.5:7b` on a machine
+with 16 GB RAM or more. Without a running Ollama server, `diagnose` prints the evidence, the
+similarity vote and the complete prompt instead of the LLM answer.
+
+### Visual walkthrough
+
+[`notebooks/walkthrough.ipynb`](notebooks/walkthrough.ipynb) runs the whole pipeline step by step
+with plots: raw frames, decoded signals, window features, anomaly scores, the vector space, the
+retrieval vote and the LLM answer. Open it in VS Code or Jupyter, select the `.venv` kernel and run
+all cells. The notebook is generated from
+[`notebooks/make_walkthrough.py`](notebooks/make_walkthrough.py).
 
 ## Dataset
 
@@ -88,6 +102,8 @@ injected:
 | `temp_sensor_drift` | hardware | Temperature sensor drifts upwards; false derating and fault code 0x1001 |
 | `overload` | application | Additional 130 Nm load; real overheating and derating |
 
+![Nominal vs. overload measurement](docs/images/signals_nominal_vs_overload.png)
+
 ## Method
 
 **Feature extraction.** Each 10 s window is described by features such as speed tracking error,
@@ -98,36 +114,44 @@ active fault code and fault state.
 **Window vectors.** A window vector is `(feature - healthy median) / healthy spread`. The vector
 length is the anomaly score; its direction characterises the type of deviation. Windows of the
 library measurements (seeds 0 to 3) are stored with their fault label. Windows that are not
-abnormal, for example before a fault starts, are stored as nominal.
+abnormal, for example before a fault starts, are stored as nominal. Each stored window also
+carries the confirmed finding of its measurement, as a fault database would.
+
+![Anomaly score per window](docs/images/anomaly_score.png)
 
 **Documentation embeddings.** The machine manual, parameter table, fault code catalogue, fault
 tree and investigation playbooks in [`knowledge/`](knowledge/) are split into 46 chunks and
 embedded with `BAAI/bge-small-en-v1.5`. Both stores use LangChain's `InMemoryVectorStore` and are
 saved to `data/vectorstore/`.
 
+![Fault library projected to two dimensions](docs/images/vector_space.png)
+
 **Retrieval and generation.** For a new measurement, windows above the anomaly threshold query the
 fault store (cosine similarity, five neighbours each) and the neighbours vote for a fault. The
 strongest deviations form a text query against the documentation store. A `ChatPromptTemplate`
-combines the measurement summary, the most abnormal windows, the vote and the retrieved
-documentation, and `ChatOllama` generates a report with class, root cause, evidence and
-recommendation.
+combines the vote result with the confirmed finding of the closest past case, the measurement
+summary, the most abnormal windows and the retrieved documentation. `ChatOllama` then generates a
+report with class, root cause, evidence and recommendation. The model runs with temperature 0, an
+8,192-token context window and a 500-token answer limit, which prevents small models from looping.
 
 ## Results
 
 Evaluation on held-out measurements (seed 4), which are not part of the vector store:
 
-| Fault | Abnormal windows | Predicted | Correct |
-|---|---|---|---|
-| nominal | 0 / 59 | nominal | yes |
-| kp_too_high | 58 / 59 | kp_too_high | yes |
-| derate_threshold_low | 43 / 59 | derate_threshold_low | yes |
-| scaling_bug | 39 / 59 | scaling_bug | yes |
-| frozen_signal | 11 / 59 | frozen_signal | yes |
-| temp_sensor_drift | 38 / 59 | temp_sensor_drift | yes |
-| overload | 47 / 59 | overload | yes |
+| Fault | Abnormal windows | Similarity vote | LLM class | LLM root cause | LLM time |
+|---|---|---|---|---|---|
+| nominal | 0 / 59 | nominal | none | none | 33 s |
+| kp_too_high | 58 / 59 | kp_too_high | calibration | `Kp_speed` | 32 s |
+| derate_threshold_low | 43 / 59 | derate_threshold_low | calibration | `T_derate_start_degC` | 32 s |
+| scaling_bug | 39 / 59 | scaling_bug | software | `Speed_rpm` scaling | 42 s |
+| frozen_signal | 11 / 59 | frozen_signal | software | `MotorTemp_degC` transmission | 48 s |
+| temp_sensor_drift | 38 / 59 | temp_sensor_drift | hardware | temperature sensor | 48 s |
+| overload | 47 / 59 | overload | application | mechanical overload | 67 s |
 
-The similarity vote identifies 7 of 7 faults. The expected diagnoses used for scoring are listed
-in [`benchmark/answer_key.md`](benchmark/answer_key.md).
+The similarity vote identifies 7 of 7 faults, and `llama3.2:3b` names the correct class and root
+cause in 7 of 7 cases (Apple M2, 8 GB RAM). The full LLM answers are in
+[`reports/llm_diagnoses.md`](reports/llm_diagnoses.md); the expected diagnoses are listed in
+[`benchmark/answer_key.md`](benchmark/answer_key.md).
 
 ## Repository structure
 
@@ -135,7 +159,10 @@ in [`benchmark/answer_key.md`](benchmark/answer_key.md).
 machine/      simulated e-drive, DBC, fault injection, BLF and MF4 export
 diag/         diagnosis pipeline: features, vector stores, RAG, command line interface
 knowledge/    technical documentation used for retrieval
+notebooks/    visual walkthrough of the pipeline
+reports/      generated LLM diagnoses
 benchmark/    answer key for scoring
+docs/images/  figures used in this README
 data/         generated measurements and ground truth (measurements are not versioned)
 tests/        pytest suite for the simulator, the knowledge base and the pipeline
 ```
@@ -151,7 +178,9 @@ tests/        pytest suite for the simulator, the knowledge base and the pipelin
 - The data is simulated; real measurements would need more signals and feature tuning.
 - The fault library contains one example per fault type and seed; unknown fault types are
   matched to the closest known one.
-- The LLM output is not yet scored automatically against the answer key.
+- The LLM output is checked by hand against the answer key; automatic scoring is not built yet.
+- With a 3B model the written evidence is sometimes generic; a larger model gives more specific
+  reasoning.
 - Possible extensions: a persistent vector store such as Chroma or FAISS, more fault types, and
   automated scoring of the generated reports.
 

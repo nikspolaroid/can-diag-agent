@@ -11,6 +11,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest"]
+notebook = ["matplotlib", "ipykernel", "nbformat", "nbclient"]
 
 [tool.setuptools]
 packages = ["machine", "diag"]

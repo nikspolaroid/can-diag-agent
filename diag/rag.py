@@ -31,17 +31,24 @@ MIN_ABNORMAL_WINDOWS = 3      # fewer abnormal windows than this -> call it heal
 PROMPT = ChatPromptTemplate.from_messages([
     ("system",
      "You are a diagnosis engineer for an electric drive. You get evidence computed from a CAN "
-     "measurement, similar past cases and excerpts from the machine documentation. Classify the "
-     "root cause as exactly one of: calibration, software, hardware, application, none. "
-     "Only use numbers that appear in the evidence. If the evidence is weak, say so."),
+     "measurement, the closest matching past cases with their confirmed root cause, and excerpts "
+     "from the machine documentation. Classify the root cause as exactly one of: none, "
+     "calibration, software, hardware, application.\n"
+     "Rules:\n"
+     "1. The similarity search result is the strongest evidence. Use its class and root cause "
+     "unless the measurement clearly contradicts it.\n"
+     "2. If no abnormal windows were found, the class is none: the drive is healthy.\n"
+     "3. Use the documentation to explain the mechanism and the recommendation.\n"
+     "4. Only use numbers that appear in the evidence."),
     ("human",
+     "## Similarity search result\n{verdict}\n\n"
      "## Measurement summary\n{summary}\n\n"
      "## Most abnormal 10 s windows (feature values)\n{windows}\n\n"
      "## Feature meanings\n{feature_help}\n\n"
      "## Similar windows from past labelled measurements (vote)\n{similar}\n\n"
      "## Documentation excerpts\n{knowledge}\n\n"
      "Answer in this format:\n"
-     "Class: <calibration|software|hardware|application|none>\n"
+     "Class: <none|calibration|software|hardware|application>\n"
      "Root cause: <parameter, signal or component>\n"
      "Evidence: <3-5 bullet points with numbers from above>\n"
      "Recommendation: <next step>"),
@@ -96,7 +103,19 @@ def build_prompt_inputs(result: dict, knowledge_store, k_docs: int = 5) -> dict:
                           f"'{doc.metadata['fault']}' case: {doc.metadata['summary']}")
     query = symptom_query(result)
     docs = knowledge_store.similarity_search(query, k=k_docs)
+    fault, cls = result["verdict"]
+    if fault == "nominal":
+        verdict = (f"No abnormal pattern: {len(result['abnormal'])} abnormal windows "
+                   f"(at least {MIN_ABNORMAL_WINDOWS} needed). The measurement matches healthy "
+                   "operation. Expected answer class: none.")
+    else:
+        share = 100 * result["votes"][(fault, cls)] / total
+        finding = next((d.metadata["finding"] for _, (d, _) in result["examples"]
+                        if d.metadata["fault"] == fault), "not recorded")
+        verdict = (f"Closest known fault pattern: {fault}, class {cls} ({share:.0f} % of neighbour "
+                   f"votes).\nConfirmed finding of that past case: {finding}")
     return {
+        "verdict": verdict,
         "summary": "\n".join(f"- {k}: {v}" for k, v in result["summary"].items())
                    + f"\n- abnormal windows: {len(result['abnormal'])} of {len(result['features'])}",
         "windows": "\n".join(f"- {describe(r)}, anomaly={r.anomaly:.1f}" for _, r in top.iterrows()),
@@ -114,7 +133,10 @@ def get_llm():
     except Exception:
         return None
     from langchain_ollama import ChatOllama
-    return ChatOllama(model=OLLAMA_MODEL, temperature=0)
+    # num_ctx: room for the whole prompt (~3k tokens); num_predict: cap the answer length so a
+    # small model can never loop forever; repeat_penalty discourages repeating the same lines
+    return ChatOllama(model=OLLAMA_MODEL, temperature=0, num_ctx=8192, num_predict=500,
+                      repeat_penalty=1.15)
 
 
 def diagnose(case_dir: Path | str, use_llm: bool = True) -> dict:

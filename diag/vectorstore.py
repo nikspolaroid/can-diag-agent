@@ -87,6 +87,8 @@ def build_can_store(seeds=LIBRARY_SEEDS) -> tuple[InMemoryVectorStore, float]:
         gt = json.loads((DATA / "ground_truth" / f"{r.case_id}.json").read_text())
         f = window_features(load_case(DATA / "cases" / r.case_id))
         f["case_id"], f["fault"], f["fault_class"] = r.case_id, gt["fault"], gt["fault_class"]
+        # the confirmed finding of that past case, as an engineer would have written it down
+        f["finding"] = f"{gt['description']} Root cause: {gt['root_cause']}."
         frames.append(f)
     allw = pd.concat(frames, ignore_index=True)
     healthy = allw[allw.fault == "nominal"]
@@ -103,10 +105,12 @@ def build_can_store(seeds=LIBRARY_SEEDS) -> tuple[InMemoryVectorStore, float]:
         # started) is stored as "nominal" - otherwise it would teach the wrong lesson
         label = r.fault if score > threshold else "nominal"
         cls = r.fault_class if score > threshold else "none"
+        finding = r.finding if score > threshold else "Healthy operation."
         docs.append(Document(
             page_content=json.dumps({f: (None if pd.isna(r[f]) else float(r[f])) for f in FEATURES}),
             metadata={"case_id": r.case_id, "t_start_s": float(r.t_start_s), "fault": label,
-                      "fault_class": cls, "anomaly": round(score, 2), "summary": describe(r)}))
+                      "fault_class": cls, "anomaly": round(score, 2), "summary": describe(r),
+                      "finding": finding}))
     store = InMemoryVectorStore(embedding=emb)
     store.add_documents(docs)
     return store, threshold

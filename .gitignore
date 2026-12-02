@@ -5,3 +5,4 @@ __pycache__/
 data/cases/
 data/vectorstore/
 *.egg-info/
+.vscode/
