@@ -1,0 +1,27 @@
+{
+  "case_id": "case_7a6990f6",
+  "fault": "kp_too_high",
+  "fault_class": "calibration",
+  "root_cause": "Kp_speed",
+  "description": "Speed controller proportional gain set 3.5x too high (0.30 -> 1.05).",
+  "t_fault_s": 0.0,
+  "expected_symptoms": [
+    "oscillation:Speed_rpm",
+    "oscillation:TorqueReq_Nm"
+  ],
+  "secondary_symptoms": [
+    "limit:PhaseCurrent_A",
+    "deviation:SpeedReq_rpm-Speed_rpm"
+  ],
+  "calibration_used": {
+    "Kp_speed": 1.05,
+    "Ki_speed": 0.6,
+    "T_derate_start_degC": 130.0,
+    "T_derate_full_degC": 165.0,
+    "TorqueMax_Nm": 250.0,
+    "SpeedSensorScale": 1.0,
+    "OverTemp_DTC_degC": 155.0
+  },
+  "seed": 4,
+  "duration_s": 600.0
+}

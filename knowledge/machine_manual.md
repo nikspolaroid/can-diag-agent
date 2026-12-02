@@ -1,6 +1,6 @@
 # E-Drive System Manual (synthetic reference machine)
 
-> Scope: the diagnosis agent's reference description of the synthetic e-drive used in this project.
+> Scope: the reference description of the synthetic e-drive used in this project.
 > Source of truth for calibration values is `parameters.csv`; for fault codes, `dtc_catalogue.csv`.
 
 ## 1. System overview
@@ -72,7 +72,7 @@ Key points for diagnosis:
 
 Typical operating ranges in the reference duty cycle (repeating 0 → 1500 → 3000 → 2000 → 0 rpm, ramps of 1000 rpm/s): speed 0–3500 rpm, torque ±250 Nm, phase current up to about 180 A, DC voltage about 395–400 V, coolant 65 °C, motor temperature in healthy operation below about 95 °C, inverter below about 90 °C. The motor thermal time constant is about 200 s and the inverter's about 65 s, deliberately short so that thermal effects show up within a 10-minute log.
 
-## 5. Root-cause classes used by the agent
+## 5. Root-cause classes
 
 | Class | Meaning | Typical remedy |
 |---|---|---|

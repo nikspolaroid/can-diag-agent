@@ -17,8 +17,8 @@ class Fault:
     name: str
     fault_class: str                 # calibration | software | hardware | application | none
     description: str
-    root_cause: str                  # parameter or component the agent should name
-    expected_symptoms: list[str]     # primary: what the agent must find
+    root_cause: str                  # parameter or component the diagnosis should name
+    expected_symptoms: list[str]     # primary: what the diagnosis must find
     secondary_symptoms: list[str] = field(default_factory=list)   # consequences, also present
     calibration_overrides: dict = field(default_factory=dict)
     effects: dict = field(default_factory=dict)

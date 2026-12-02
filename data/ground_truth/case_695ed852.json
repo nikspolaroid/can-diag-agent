@@ -1,0 +1,28 @@
+{
+  "case_id": "case_695ed852",
+  "fault": "temp_sensor_drift",
+  "fault_class": "hardware",
+  "root_cause": "motor temperature sensor",
+  "description": "Motor temperature sensor drifts upwards (+0.25 K/s) from t_fault.",
+  "t_fault_s": 150.0,
+  "expected_symptoms": [
+    "drift:MotorTemp_degC",
+    "derating",
+    "dtc:0x1001"
+  ],
+  "secondary_symptoms": [
+    "deviation:SpeedReq_rpm-Speed_rpm",
+    "state:Fault"
+  ],
+  "calibration_used": {
+    "Kp_speed": 0.3,
+    "Ki_speed": 0.6,
+    "T_derate_start_degC": 130.0,
+    "T_derate_full_degC": 165.0,
+    "TorqueMax_Nm": 250.0,
+    "SpeedSensorScale": 1.0,
+    "OverTemp_DTC_degC": 155.0
+  },
+  "seed": 2,
+  "duration_s": 600.0
+}

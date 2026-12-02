@@ -1,13 +1,13 @@
 # Playbook: Stuck / frozen signal
 
-**Trigger:** `stuck_signal` event (zero variance / bit-identical over a window) (the ECU has no DTC for this).
+**Trigger:** a stuck signal (zero variance or bit-identical over a window; the ECU has no DTC for this).
 **Candidates:** fault tree S4 (stale buffer [SW], sensor at rail [HW], whole message frozen/missing [SW/bus], genuine constant operation [no fault]).
 
 ## Steps
 
 1. **Is constancy expected?**
-   `get_signal_window(m, [State, Enable, SpeedReq_rpm, TorqueReq_Nm, <stuck signal>], t_start−2 s, t_end+2 s)`
-   - Drive in Off/Ready, or demand constant *and* related signals also constant → **not a fault**. Close the event.
+   Plot State, Enable, SpeedReq_rpm, TorqueReq_Nm, <stuck signal> from t_start−2 s to t_end+2 s.
+   - Drive in Off/Ready, or demand constant *and* related signals also constant → **not a fault**. Stop here.
 
 2. **Do related signals move?** For a frozen `Speed_rpm`, check `Torque_Nm`, `PhaseCurrent_A`, `DcCurrent_A`. For a frozen `Torque_Nm`, check `PhaseCurrent_A`, `Speed_rpm`. For a frozen `MotorTemp_degC`, check `InverterTemp_degC` and `PhaseCurrent_A` (losses keep changing, so the true temperature must too).
    Related signals changing while this one is bit-identical → a genuine freeze.
@@ -22,7 +22,7 @@
 
 5. **Recovery behaviour.** When the signal resumes, does it *jump* to the value the related signals imply? A jump confirms that the real quantity kept changing while the reported value was stale.
 
-6. **Confirm with simulation.** `simulate_with_params(m, {})`: the simulated signal keeps moving through the frozen window, and other signals match the simulation.
+6. **Confirm with simulation.** In a nominal re-simulation, the simulated signal keeps moving through the frozen window, and other signals match the simulation.
 
 ## Decide
 

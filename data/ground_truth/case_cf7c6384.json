@@ -1,0 +1,24 @@
+{
+  "case_id": "case_cf7c6384",
+  "fault": "derate_threshold_low",
+  "fault_class": "calibration",
+  "root_cause": "T_derate_start_degC",
+  "description": "Derating start temperature calibrated 55 K too low (130 -> 75 degC).",
+  "t_fault_s": 0.0,
+  "expected_symptoms": [
+    "derating",
+    "state:Derate"
+  ],
+  "secondary_symptoms": [],
+  "calibration_used": {
+    "Kp_speed": 0.3,
+    "Ki_speed": 0.6,
+    "T_derate_start_degC": 75.0,
+    "T_derate_full_degC": 165.0,
+    "TorqueMax_Nm": 250.0,
+    "SpeedSensorScale": 1.0,
+    "OverTemp_DTC_degC": 155.0
+  },
+  "seed": 2,
+  "duration_s": 600.0
+}

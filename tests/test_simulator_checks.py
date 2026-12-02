@@ -1,7 +1,4 @@
-"""Independent verification of week 1 (see docs/verification_week1.md).
-
-All findings B1, B2, R1-R8 are fixed; the tests that documented them now guard the fixes.
-"""
+"""Detailed checks of the simulator: DBC consistency, logging fidelity, controller and protection logic."""
 import csv
 import json
 from pathlib import Path
@@ -137,7 +134,7 @@ def test_fault_free_prefix_identical_to_nominal(runs):
 
 def test_software_faults_do_not_touch_physics(runs):
     # frozen_signal only affects what is sent on CAN. scaling_bug is excluded on purpose:
-    # the VCU closes the speed loop on the wrong CAN speed, so the real shaft slows down (R7).
+    # the VCU closes the speed loop on the wrong CAN speed, so the real shaft slows down. 
     nom = runs["nominal"]["truth"]
     for name in ("frozen_signal",):
         tr = runs[name]["truth"]
@@ -218,7 +215,7 @@ def test_derate_flag_does_not_chatter(runs):
 
 # ------------------------------------------------- ground truth vs. actual symptoms
 def _speed_dev_s(r, thr=200.0):
-    # what the agent can observe: request vs. the speed reported on CAN
+    # what the diagnosis can observe: request vs. the speed reported on CAN
     dev = np.abs(r["signals"]["SpeedReq_rpm"] - r["signals"]["Speed_rpm"])[r["t"] > 5]
     return np.sum(dev > thr) * Plant().Ts_ctrl
 
@@ -274,7 +271,7 @@ def test_ground_truth_json_complete(tmp_path):
 
 @pytest.mark.skipif(not (ROOT / "knowledge" / "parameters.csv").exists(), reason="knowledge/ not written yet")
 def test_knowledge_parameters_match_model():
-    """RAG context must agree with the simulator, else the agent flags the nominal Kp as wrong (R4)."""
+    """RAG context must agree with the simulator, else the diagnosis flags the nominal Kp as wrong."""
     cal = Calibration().as_dict()
     with open(ROOT / "knowledge" / "parameters.csv") as fh:
         rows = {r["name"]: r for r in csv.DictReader(fh)}

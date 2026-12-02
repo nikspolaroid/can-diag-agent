@@ -1,0 +1,23 @@
+{
+  "case_id": "case_0b5e83e9",
+  "fault": "scaling_bug",
+  "fault_class": "software",
+  "root_cause": "Speed_rpm signal scaling",
+  "description": "Inverter software sends Speed_rpm x1.25 on CAN. The VCU closes the speed loop on that value, so the real speed is only 0.8x the request while CAN shows the request.",
+  "t_fault_s": 0.0,
+  "expected_symptoms": [
+    "implausible:Speed_rpm"
+  ],
+  "secondary_symptoms": [],
+  "calibration_used": {
+    "Kp_speed": 0.3,
+    "Ki_speed": 0.6,
+    "T_derate_start_degC": 130.0,
+    "T_derate_full_degC": 165.0,
+    "TorqueMax_Nm": 250.0,
+    "SpeedSensorScale": 1.0,
+    "OverTemp_DTC_degC": 155.0
+  },
+  "seed": 1,
+  "duration_s": 600.0
+}

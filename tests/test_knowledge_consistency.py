@@ -1,4 +1,4 @@
-"""The agent's context (knowledge/) must describe the machine that is actually simulated."""
+"""The RAG context (knowledge/) must describe the machine that is actually simulated."""
 import csv
 import re
 from pathlib import Path
@@ -48,7 +48,7 @@ def test_no_answer_key_leak(path):
     text = path.read_text()
     # fault ids like `kp_too_high` must not appear; plain domain words ("overload") are fine
     leaked = [n for n in FAULTS if n != "nominal" and (f"`{n}`" in text or ("_" in n and n in text))]
-    assert not leaked, f"injected-fault names in agent context: {leaked}"
+    assert not leaked, f"injected-fault names in the RAG context: {leaked}"
 
 
 def test_coolant_temperature_documented():

@@ -1,12 +1,18 @@
 [project]
 name = "can-diag-agent"
-version = "0.1.0"
-description = "LLM agent that diagnoses machine behaviour from CAN measurements (portfolio project)"
+version = "0.2.0"
+description = "Beginner-friendly CAN fault diagnosis: pandas features -> vector store -> RAG with a local LLM (LangChain)"
 requires-python = ">=3.11"
-dependencies = ["cantools>=40", "python-can>=4.4", "asammdf>=8", "numpy", "pandas", "scipy"]
+dependencies = [
+    "cantools>=40", "python-can>=4.4", "asammdf>=8", "numpy", "pandas", "scipy",
+    "langchain-core>=0.3", "langchain-ollama>=0.2", "fastembed>=0.4", "httpx",
+]
 
 [project.optional-dependencies]
 dev = ["pytest"]
+
+[tool.setuptools]
+packages = ["machine", "diag"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

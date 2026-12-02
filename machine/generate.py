@@ -1,6 +1,6 @@
 """Generate reference cases: python -m machine.generate --out data --variants 1
 
-Layout (the agent / MCP server may only ever see data/cases/):
+Layout (the diagnosis pipeline only reads data/cases/; ground truth is for labelling and scoring):
   data/cases/<case_id>/raw.blf          raw CAN frames (what a logger records)
   data/cases/<case_id>/signals.mf4      decoded physical signals (what CANape/asammdf users work with)
   data/ground_truth/<case_id>.json      fault class, root cause, symptoms (benchmark only)

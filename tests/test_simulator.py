@@ -1,4 +1,4 @@
-"""Week 1: DBC, encode/decode round trip, logging, and that each fault leaves its signature."""
+"""Simulator: DBC, encode/decode round trip, logging, and that each fault leaves its signature."""
 import numpy as np
 import pytest
 
@@ -118,7 +118,7 @@ def test_generate_case_writes_ground_truth(tmp_path):
 
 @pytest.mark.parametrize("seed", range(5))
 def test_overload_ground_truth_has_margin_to_dtcs(seed):
-    """R8: overload must stay >= 10 K below both DTC thresholds for every seed,
+    """Overload must stay >= 10 K below both DTC thresholds for every seed,
     otherwise a noise change silently adds a DTC that the ground truth doesn't list."""
     from machine.params import INVERTER_OVERTEMP_DEGC, Calibration
     s = simulate("overload", duration=600, seed=seed)["signals"]
@@ -128,7 +128,7 @@ def test_overload_ground_truth_has_margin_to_dtcs(seed):
 
 
 def test_signatures_survive_the_mf4_file(tmp_path, db):
-    """Check the drift case on what the agent will actually read: the decoded MF4."""
+    """Check the drift case on what the diagnosis pipeline actually reads: the decoded MF4."""
     case = generate_case("temp_sensor_drift", seed=0, cases_dir=tmp_path / "cases")
     df = read_mf4(case / "signals.mf4")
     assert set(np.unique(df["DTC_Code"])) == {0, 0x1001}
